@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RetailSys - Premium POS</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="auth-split-wrapper">
+        <!-- Left Side Image -->
+        <div class="auth-image-side fade-in">
+            <div class="auth-image-overlay">
+                <div class="auth-image-text">
+                    <h1 class="display-4 fw-bold mb-3"><i class="fa-solid fa-store me-3"></i>RetailSys</h1>
+                    <p class="fs-4 fw-light opacity-75">The next-generation retail management platform powering your daily operations.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Side Auth -->
+        <div class="auth-form-side">
+            <!-- Login Form -->
+            <div class="auth-card fade-in" id="loginContainer" style="animation-delay: 0.1s;">
+                <div class="text-center mb-5">
+                    <h2 class="fw-bold fs-1" style="color: var(--primary-color);">Welcome Back</h2>
+                    <p class="text-muted">Enter your credentials to access the store</p>
+                </div>
+                
+                <form id="loginForm">
+                    <div class="mb-4">
+                        <label class="form-label text-secondary fw-medium">Email Address</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-white text-muted border-end-0"><i class="fa-regular fa-envelope"></i></span>
+                            <input type="email" class="form-control border-start-0 ps-0" id="email" required placeholder="name@retail.com">
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label text-secondary fw-medium">Password</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-white text-muted border-end-0"><i class="fa-solid fa-lock"></i></span>
+                            <input type="password" class="form-control border-start-0 ps-0" id="password" required placeholder="••••••••">
+                        </div>
+                    </div>
+                    <div id="authError" class="alert alert-danger d-none py-2 px-3 text-sm rounded-3 shadow-sm"></div>
+                    <button type="submit" class="btn btn-primary-custom w-100 py-3 mb-4 rounded-pill fs-5">Login to Dashboard</button>
+                </form>
+                
+                <div class="text-center">
+                    <a href="#" id="toggleAuth" class="text-decoration-none fw-medium" style="color: var(--secondary-color);">Create a new account</a>
+                </div>
+            </div>
+
+            <!-- Register Form Template (Hidden by default) -->
+            <div class="auth-card fade-in d-none" id="registerContainer">
+                <div class="text-center mb-4">
+                    <h2 class="fw-bold fs-1" style="color: var(--primary-color);">Join RetailSys</h2>
+                    <p class="text-muted">Register to start managing</p>
+                </div>
+                
+                <form id="registerForm">
+                    <div class="mb-3">
+                        <label class="form-label text-secondary fw-medium">Email address</label>
+                        <input type="email" class="form-control" id="regEmail" required placeholder="name@retail.com">
+                    </div>
+                        <input type="hidden" id="regRole" value="staff">
+                    <div class="mb-4">
+                        <label class="form-label text-secondary fw-medium">Password</label>
+                        <input type="password" class="form-control" id="regPassword" required minlength="6" placeholder="••••••••">
+                    </div>
+                    <div id="regError" class="alert alert-danger d-none py-2 px-3 text-sm rounded-3"></div>
+                    <button type="submit" class="btn btn-primary-custom w-100 py-3 mb-4 rounded-pill fs-5">Create Account</button>
+                </form>
+                
+                <div class="text-center">
+                    <a href="#" id="toggleLogin" class="text-decoration-none fw-medium text-muted">Already have an account? <span style="color: var(--primary-color);">Login</span></a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/static/js/app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const loginForm = document.getElementById('loginForm');
+            const registerForm = document.getElementById('registerForm');
+            const errorDiv = document.getElementById('authError');
+            const regErrorDiv = document.getElementById('regError');
+            
+            const loginContainer = document.getElementById('loginContainer');
+            const registerContainer = document.getElementById('registerContainer');
+
+            document.getElementById('toggleAuth').addEventListener('click', (e) => {
+                e.preventDefault();
+                loginContainer.classList.add('d-none');
+                registerContainer.classList.remove('d-none');
+            });
+
+            document.getElementById('toggleLogin').addEventListener('click', (e) => {
+                e.preventDefault();
+                registerContainer.classList.add('d-none');
+                loginContainer.classList.remove('d-none');
+            });
+
+            loginForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                errorDiv.classList.add('d-none');
+                const btn = loginForm.querySelector('button');
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span>Authenticating...';
+                btn.disabled = true;
+
+                try {
+                    const data = await apiFetch('/login', {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            email: document.getElementById('email').value,
+                            password: document.getElementById('password').value
+                        })
+                    });
+                    
+                    sessionStorage.setItem('access_token', data.access_token);
+                    sessionStorage.setItem('user', JSON.stringify(data.user));
+                    
+                    window.location.href = data.user.role === 'admin' ? '/dashboard' : '/pos';
+                } catch (error) {
+                    errorDiv.textContent = error.message;
+                    errorDiv.classList.remove('d-none');
+                    btn.innerHTML = 'Login to Dashboard';
+                    btn.disabled = false;
+                }
+            });
+
+            registerForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                regErrorDiv.classList.add('d-none');
+                const btn = registerForm.querySelector('button');
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span>Registering...';
+                btn.disabled = true;
+
+                try {
+                    await apiFetch('/register', {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            email: document.getElementById('regEmail').value,
+                            password: document.getElementById('regPassword').value,
+                            role: 'staff'
+                        })
+                    });
+                    alert('Registration successful! Please login.');
+                    document.getElementById('toggleLogin').click();
+                } catch (error) {
+                    regErrorDiv.textContent = error.message;
+                    regErrorDiv.classList.remove('d-none');
+                } finally {
+                    btn.innerHTML = 'Create Account';
+                    btn.disabled = false;
+                }
+            });
+        });
+    </script>
+</body>
+</html>

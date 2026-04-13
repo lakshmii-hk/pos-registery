@@ -1,0 +1,139 @@
+{% extends "layout.html" %}
+
+{% block title %}Inventory Tracking - RetailSys{% endblock %}
+
+{% block content %}
+<div class="fade-in">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold animated-text-gradient">Real-Time Inventory</h2>
+            <p class="text-muted mb-0">Track and assess your store's total capital holding</p>
+        </div>
+        <button class="btn btn-primary-custom pulse-btn" onclick="loadInventory()">
+            <i class="fa-solid fa-rotate-right me-2"></i>Refresh
+        </button>
+    </div>
+
+    <!-- Inventory Stats -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-4">
+            <div class="glass-card p-4 hover-lift">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="text-uppercase text-secondary mb-0 fw-bold letter-spacing-1">Total Stock Value</h6>
+                    <div class="bg-success bg-opacity-10 text-success p-2 rounded-circle">
+                        <i class="fa-solid fa-vault fa-lg"></i>
+                    </div>
+                </div>
+                <h2 class="fw-black mb-0 text-gradient" id="statValue">₹0.00</h2>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="glass-card p-4 hover-lift">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="text-uppercase text-secondary mb-0 fw-bold letter-spacing-1">Total Items Logged</h6>
+                    <div class="bg-primary bg-opacity-10 text-primary p-2 rounded-circle">
+                        <i class="fa-solid fa-boxes-packing fa-lg"></i>
+                    </div>
+                </div>
+                <h2 class="fw-black mb-0 text-dark" id="statItems">0</h2>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="glass-card p-4 hover-lift border-start border-4 border-danger">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="text-uppercase text-secondary mb-0 fw-bold letter-spacing-1">Critical Low Stock</h6>
+                    <div class="bg-danger bg-opacity-10 text-danger p-2 rounded-circle">
+                        <i class="fa-solid fa-battery-quarter fa-lg"></i>
+                    </div>
+                </div>
+                <h2 class="fw-black mb-0 text-danger" id="statLow">0</h2>
+            </div>
+        </div>
+    </div>
+
+    <!-- Detailed Inventory List -->
+    <div class="glass-card p-0 mt-2">
+        <div class="table-responsive">
+            <table class="table table-custom table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-4">Product Context</th>
+                        <th>Category</th>
+                        <th>Per Unit (₹)</th>
+                        <th>Current Stock</th>
+                        <th>Holding Value (₹)</th>
+                        <th class="text-end pe-4">Stock Health</th>
+                    </tr>
+                </thead>
+                <tbody id="inventoryTableBody">
+                    <tr><td colspan="6" class="text-center py-5"><div class="spinner-grow text-primary"></div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        loadInventory();
+        loadStats();
+    });
+
+    async function loadStats() {
+        try {
+            const data = await apiFetch('/inventory/stats');
+            document.getElementById('statValue').textContent = formatCurrency(data.total_value);
+            document.getElementById('statItems').textContent = data.total_items;
+            document.getElementById('statLow').textContent = data.low_stock_count;
+        } catch(e) {
+            console.error("Failed fetching inventory stats", e);
+        }
+    }
+
+    async function loadInventory() {
+        try {
+            loadStats(); // Re-sync stats
+            const products = await apiFetch('/products');
+            const tbody = document.getElementById('inventoryTableBody');
+            tbody.innerHTML = '';
+            
+            if (products.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">No inventory recorded.</td></tr>';
+                return;
+            }
+
+            products.forEach((p, index) => {
+                const totalValue = p.price * p.stock;
+                let healthPercent = (p.stock / 100) * 100; // Arbitrary 100 max cap for bar visual
+                if (healthPercent > 100) healthPercent = 100;
+                
+                let healthColor = 'bg-success';
+                if (p.stock <= 10) healthColor = 'bg-danger';
+                else if (p.stock <= 30) healthColor = 'bg-warning';
+
+                tbody.innerHTML += `
+                    <tr style="animation: fadeIn 0.4s ease-out ${index * 0.05}s both;">
+                        <td class="ps-4 fw-bold text-dark"><i class="fa-solid fa-cube text-primary me-2 opacity-75"></i>${p.name}</td>
+                        <td class="text-muted">${p.category}</td>
+                        <td class="fw-medium">₹${p.price.toFixed(2)}</td>
+                        <td class="fw-bold fs-5">${p.stock}</td>
+                        <td class="fw-bold text-primary">₹${totalValue.toFixed(2)}</td>
+                        <td class="text-end pe-4" style="width: 200px;">
+                            <div class="d-flex align-items-center justify-content-end">
+                                <span class="me-2 small fw-bold ${p.stock <= 10 ? 'text-danger' : 'text-muted'}">${p.stock <= 10 ? 'Low' : 'Healthy'}</span>
+                                <div class="progress shadow-sm" style="height: 8px; width: 80px; border-radius: 10px;">
+                                    <div class="progress-bar ${healthColor} progress-bar-striped progress-bar-animated" role="progressbar" style="width: ${healthPercent}%"></div>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+        } catch (error) {
+            console.error(error);
+        }
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,358 @@
+{% extends "layout.html" %}
+
+{% block title %}POS - Checkout{% endblock %}
+
+{% block content %}
+<div class="row g-4 pos-layout fade-in mt-1">
+    <!-- Left Column: Products -->
+    <div class="col-lg-8 d-flex flex-column">
+        <div class="glass-card p-3 mb-3 d-flex justify-content-between align-items-center">
+            <h4 class="fw-bold mb-0 text-primary"><i class="fa-solid fa-cash-register me-2"></i>Point of Sale</h4>
+            <div class="input-group" style="max-width: 300px;">
+                <span class="input-group-text bg-white border-end-0"><i class="fa-solid fa-search text-muted"></i></span>
+                <input type="text" class="form-control border-start-0 ps-0" id="productSearch" placeholder="Search products...">
+            </div>
+        </div>
+
+        <div class="pos-products glass-card p-3 flex-grow-1">
+            <div class="row g-3" id="posProductList">
+                <div class="col-12 text-center text-muted py-5" id="posLoader">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <p class="mt-2">Loading products...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Cart / Bill -->
+    <div class="col-lg-4">
+        <div class="glass-card p-3 h-100 pos-cart">
+            <h5 class="fw-bold mb-3 border-bottom pb-2">Current Order</h5>
+            
+            <div class="cart-items mb-3" id="cartItems">
+                <!-- Cart items will be injected here -->
+                <div class="text-center text-muted mt-5 empty-cart-msg">
+                    <i class="fa-solid fa-cart-arrow-down fa-3x mb-3 text-secondary opacity-50"></i>
+                    <p>Cart is empty</p>
+                </div>
+            </div>
+
+            <div class="cart-summary border-top pt-3">
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-secondary">Subtotal</span>
+                    <span class="fw-bold" id="cartSubtotal">₹0.00</span>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-secondary">GST (18%)</span>
+                    <span class="fw-bold" id="cartGST">₹0.00</span>
+                </div>
+                <div class="d-flex justify-content-between mb-3 align-items-center">
+                    <span class="text-secondary">Discount</span>
+                    <div class="input-group input-group-sm" style="width: 100px;">
+                        <span class="input-group-text">₹</span>
+                        <input type="number" class="form-control text-end" id="cartDiscount" value="0" min="0">
+                    </div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center bg-primary bg-opacity-10 p-3 rounded mb-3">
+                    <h5 class="mb-0 text-primary fw-bold">Total</h5>
+                    <h4 class="mb-0 text-primary fw-bold" id="cartTotal">₹0.00</h4>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label text-secondary small fw-bold text-uppercase letter-spacing-1 mb-1">Payment Method</label>
+                    <select class="form-select bg-dark text-white border-secondary" id="paymentMethod">
+                        <option value="UPI">UPI / QR Scan</option>
+                        <option value="Cash">Cash / Currency</option>
+                        <option value="Card">Credit / Debit Card</option>
+                        <option value="Wallet">Digital Wallet</option>
+                    </select>
+                </div>
+                
+                <button class="btn btn-primary-custom w-100 py-3 fw-bold fs-5 shadow-sm" id="btnCheckout" disabled>
+                    <i class="fa-solid fa-money-check-dollar me-2"></i>PROCESS PAYMENT
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Invoice Modal -->
+<div class="modal fade" id="invoiceModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content border-0">
+      <div class="modal-header bg-success text-white">
+        <h5 class="modal-title"><i class="fa-solid fa-circle-check me-2"></i>Checkout Successful</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-4" id="invoicePrintArea">
+            <div class="text-center border-bottom pb-3 mb-4">
+                <h3 class="fw-bold text-primary">RETAIL SYS</h3>
+                <p class="mb-0 text-muted">123 Business Road, Commerce City</p>
+                <p class="mb-0 text-muted">Invoice #: <span id="modalInvoiceId"></span></p>
+                <p class="mb-0 text-muted">Date: <span id="modalInvoiceDate"></span></p>
+            </div>
+            
+            <table class="table table-sm pb-2 border-bottom">
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th class="text-center">Qty</th>
+                        <th class="text-end">Price</th>
+                        <th class="text-end">Total</th>
+                    </tr>
+                </thead>
+                <tbody id="modalInvoiceItems"></tbody>
+            </table>
+            
+            <div class="row mt-3">
+                <div class="col-6 offset-6">
+                    <div class="d-flex justify-content-between">
+                        <span>Subtotal:</span>
+                        <span id="modalSubtotal"></span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span>GST (18%):</span>
+                        <span id="modalGST"></span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span>Discount:</span>
+                        <span id="modalDiscount"></span>
+                    </div>
+                    <div class="d-flex justify-content-between fw-bold fs-5 mt-2 border-top pt-2">
+                        <span>Total:</span>
+                        <span id="modalTotal"></span>
+                    </div>
+                    <div class="d-flex justify-content-between text-muted small mt-1">
+                        <span>Payment Method:</span>
+                        <span id="modalPaymentMethod" class="text-uppercase fw-bold text-primary"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="text-center mt-5 text-muted small">
+                <p>Thank you for your business!</p>
+            </div>
+      </div>
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">New Sale</button>
+        <button type="button" class="btn btn-primary" onclick="printInvoice()"><i class="fa-solid fa-print me-2"></i>Print Invoice</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let products = [];
+    let cart = []; // Array of {product, qty}
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        await loadProducts();
+        
+        document.getElementById('productSearch').addEventListener('input', (e) => {
+            renderProducts(e.target.value.toLowerCase());
+        });
+
+        document.getElementById('cartDiscount').addEventListener('input', updateCartTotals);
+
+        document.getElementById('btnCheckout').addEventListener('click', processCheckout);
+    });
+
+    async function loadProducts() {
+        try {
+            products = await apiFetch('/products');
+            renderProducts();
+        } catch (error) {
+            console.error(error);
+            document.getElementById('posProductList').innerHTML = `<div class="col-12 text-danger">Error loading products</div>`;
+        }
+    }
+
+    function renderProducts(searchQuery = '') {
+        const container = document.getElementById('posProductList');
+        container.innerHTML = '';
+        
+        const filtered = products.filter(p => p.name.toLowerCase().includes(searchQuery) || p.category.toLowerCase().includes(searchQuery));
+
+        if (filtered.length === 0) {
+            container.innerHTML = `<div class="col-12 text-center text-muted">No products found.</div>`;
+            return;
+        }
+
+        filtered.forEach(p => {
+            const stockColor = p.stock > 10 ? 'success' : (p.stock > 0 ? 'warning' : 'danger');
+            container.innerHTML += `
+                <div class="col-md-3 col-sm-4">
+                    <div class="card h-100 product-item-card border-0 shadow-sm" onclick="addToCart('${p.id}')">
+                        <div class="card-body text-center p-3">
+                            <div class="text-primary mb-2"><i class="fa-solid fa-box fa-2x"></i></div>
+                            <h6 class="card-title fw-bold text-truncate mb-1" title="${p.name}">${p.name}</h6>
+                            <p class="text-muted small mb-2">${p.category}</p>
+                            <h5 class="text-primary fw-bold mb-2">₹${p.price}</h5>
+                            <span class="badge bg-${stockColor} stock-badge">${p.stock} in stock</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    function addToCart(productId) {
+        const product = products.find(p => p.id === productId);
+        if (!product || product.stock <= 0) {
+            alert('Product out of stock!');
+            return;
+        }
+
+        const existing = cart.find(item => item.product.id === productId);
+        if (existing) {
+            if (existing.qty >= product.stock) {
+                alert('Cannot exceed available stock!');
+                return;
+            }
+            existing.qty++;
+        } else {
+            cart.push({ product, qty: 1 });
+        }
+        
+        renderCart();
+    }
+
+    function updateCartItemQty(productId, delta) {
+        const item = cart.find(i => i.product.id === productId);
+        if (!item) return;
+
+        item.qty += delta;
+        if (item.qty <= 0) {
+            cart = cart.filter(i => i.product.id !== productId);
+        } else if (item.qty > item.product.stock) {
+            item.qty = item.product.stock;
+            alert('Cannot exceed available stock!');
+        }
+        
+        renderCart();
+    }
+
+    function renderCart() {
+        const container = document.getElementById('cartItems');
+        if (cart.length === 0) {
+            container.innerHTML = `
+                <div class="text-center text-muted mt-5 empty-cart-msg">
+                    <i class="fa-solid fa-cart-arrow-down fa-3x mb-3 text-secondary opacity-50"></i>
+                    <p>Cart is empty</p>
+                </div>`;
+            document.getElementById('btnCheckout').disabled = true;
+            updateCartTotals();
+            return;
+        }
+
+        document.getElementById('btnCheckout').disabled = false;
+        container.innerHTML = '';
+
+        cart.forEach(item => {
+            const total = item.product.price * item.qty;
+            container.innerHTML += `
+                <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+                    <div>
+                        <h6 class="mb-0 fw-bold">${item.product.name}</h6>
+                        <small class="text-muted">₹${item.product.price} / unit</small>
+                    </div>
+                    <div class="d-flex align-items-center">
+                        <button class="btn btn-sm btn-light border p-1 me-2" onclick="updateCartItemQty('${item.product.id}', -1)"><i class="fa-solid fa-minus text-secondary"></i></button>
+                        <span class="fw-bold mx-1">${item.qty}</span>
+                        <button class="btn btn-sm btn-light border p-1 ms-2" onclick="updateCartItemQty('${item.product.id}', 1)"><i class="fa-solid fa-plus text-secondary"></i></button>
+                        <span class="fw-bold text-primary ms-3" style="width: 60px; text-align: right;">₹${total.toFixed(2)}</span>
+                    </div>
+                </div>
+            `;
+        });
+
+        updateCartTotals();
+    }
+
+    function updateCartTotals() {
+        const subtotal = cart.reduce((sum, item) => sum + (item.product.price * item.qty), 0);
+        const gst = subtotal * 0.18;
+        const discountVal = document.getElementById('cartDiscount').value;
+        const discount = parseFloat(discountVal) || 0;
+        const total = subtotal + gst - discount;
+
+        document.getElementById('cartSubtotal').textContent = `₹${subtotal.toFixed(2)}`;
+        document.getElementById('cartGST').textContent = `₹${gst.toFixed(2)}`;
+        document.getElementById('cartTotal').textContent = `₹${Math.max(0, total).toFixed(2)}`;
+    }
+
+    async function processCheckout() {
+        if (cart.length === 0) return;
+
+        const btn = document.getElementById('btnCheckout');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processing...';
+
+        const userEmail = sessionStorage.getItem('userEmail') || '';
+
+        const payload = {
+            items: cart.map(i => ({ id: i.product.id, qty: i.qty, price: i.product.price, name: i.product.name })),
+            discount: parseFloat(document.getElementById('cartDiscount').value) || 0,
+            email: userEmail
+        };
+
+        try {
+            const res = await apiFetch('/pos/checkout', {
+                method: 'POST',
+                body: JSON.stringify(payload)
+            });
+
+            const paymentMethod = document.getElementById('paymentMethod').value;
+
+            // Show invoice modal
+            showInvoiceModal(res, cart, paymentMethod);
+            
+            // Clear Cart
+            cart = [];
+            document.getElementById('cartDiscount').value = 0;
+            renderCart();
+            loadProducts(); // refresh stock
+
+        } catch (error) {
+            alert('Checkout failed: ' + error.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-money-check-dollar me-2"></i>PROCESS PAYMENT';
+        }
+    }
+
+    function showInvoiceModal(data, cartItems, paymentMethodType) {
+        document.getElementById('modalInvoiceId').textContent = data.invoice_id.substring(0,8).toUpperCase();
+        document.getElementById('modalInvoiceDate').textContent = new Date().toLocaleString();
+        
+        const itemsHtml = cartItems.map(item => `
+            <tr>
+                <td>${item.product.name}</td>
+                <td class="text-center">${item.qty}</td>
+                <td class="text-end">₹${item.product.price}</td>
+                <td class="text-end">₹${(item.product.price * item.qty).toFixed(2)}</td>
+            </tr>
+        `).join('');
+        
+        document.getElementById('modalInvoiceItems').innerHTML = itemsHtml;
+        document.getElementById('modalSubtotal').textContent = `₹${data.subtotal.toFixed(2)}`;
+        document.getElementById('modalGST').textContent = `₹${data.gst.toFixed(2)}`;
+        document.getElementById('modalDiscount').textContent = `₹${data.discount.toFixed(2)}`;
+        document.getElementById('modalTotal').textContent = `₹${data.total.toFixed(2)}`;
+        document.getElementById('modalPaymentMethod').textContent = paymentMethodType;
+
+        const myModal = new bootstrap.Modal(document.getElementById('invoiceModal'));
+        myModal.show();
+    }
+
+    function printInvoice() {
+        const printContent = document.getElementById('invoicePrintArea').innerHTML;
+        const originalContent = document.body.innerHTML;
+        document.body.innerHTML = `<div class="container mt-5">${printContent}</div>`;
+        window.print();
+        document.body.innerHTML = originalContent;
+        window.location.reload(); // Quick restore of state
+    }
+</script>
+{% endblock %}

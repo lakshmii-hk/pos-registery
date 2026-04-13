@@ -1,0 +1,166 @@
+{% extends "layout.html" %}
+
+{% block title %}Dashboard - RetailSys{% endblock %}
+
+{% block content %}
+<div class="fade-in">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold">Overview Dashboard</h2>
+        <div class="text-muted">Welcome back, Admin</div>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-4">
+            <div class="glass-card p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="text-secondary mb-0">Total Revenue</h5>
+                    <div class="bg-success bg-opacity-10 text-success p-2 rounded-circle">
+                        <i class="fa-solid fa-indian-rupee-sign fa-lg"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0" id="statRevenue">₹0.00</h3>
+                <small class="text-success"><i class="fa-solid fa-arrow-trend-up me-1"></i>All time</small>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="glass-card p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="text-secondary mb-0">Invoices Generated</h5>
+                    <div class="bg-primary bg-opacity-10 text-primary p-2 rounded-circle">
+                        <i class="fa-solid fa-file-invoice fa-lg"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0" id="statInvoices">0</h3>
+                <small class="text-muted">Total sales</small>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="glass-card p-4 border-start border-4 border-warning">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="text-secondary mb-0">Low Stock Alerts</h5>
+                    <div class="bg-warning bg-opacity-10 text-warning p-2 rounded-circle">
+                        <i class="fa-solid fa-triangle-exclamation fa-lg"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0" id="statLowStock">0</h3>
+                <small class="text-danger">Needs attention</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Section (Condensed Layout) -->
+    <div class="row g-4 mt-1">
+        <div class="col-lg-7">
+            <div class="glass-card p-3 h-100 fade-in" style="animation-delay: 0.1s;">
+                <h6 class="fw-bold mb-3 text-secondary text-uppercase letter-spacing-1">Revenue Trend (Last 7 Days)</h6>
+                <div style="height: 220px; width: 100%;">
+                    <canvas id="revenueChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="glass-card p-3 h-100 fade-in" style="animation-delay: 0.2s;">
+                <h6 class="fw-bold mb-3 text-secondary text-uppercase letter-spacing-1">Category Breakdown</h6>
+                <div style="height: 220px; width: 100%;">
+                    <canvas id="categoryChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', async () => {
+        try {
+            const data = await apiFetch('/dashboard');
+            document.getElementById('statRevenue').textContent = formatCurrency(data.total_revenue);
+            document.getElementById('statInvoices').textContent = data.invoices_count;
+            document.getElementById('statLowStock').textContent = data.low_stock_count;
+            
+            if(data.low_stock_count > 0) {
+                document.getElementById('statLowStock').classList.add('text-danger');
+            }
+
+            // Setup Details Charts with Real Data
+            const ctxRev = document.getElementById('revenueChart').getContext('2d');
+            const gradientRev = ctxRev.createLinearGradient(0, 0, 0, 400);
+            gradientRev.addColorStop(0, 'rgba(79, 70, 229, 0.5)');
+            gradientRev.addColorStop(1, 'rgba(79, 70, 229, 0.0)');
+
+            new Chart(ctxRev, {
+                type: 'line',
+                data: {
+                    labels: data.trend_labels,
+                    datasets: [{
+                        label: 'Revenue',
+                        data: data.trend_data,
+                        borderColor: '#4F46E5',
+                        backgroundColor: gradientRev,
+                        borderWidth: 4,
+                        pointBackgroundColor: '#fff',
+                        pointBorderColor: '#4F46E5',
+                        pointBorderWidth: 2,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { 
+                        legend: { display: false },
+                        tooltip: { backgroundColor: 'rgba(31, 41, 55, 0.9)' }
+                    },
+                    scales: { 
+                        y: { beginAtZero: true, grid: { display: true, color: 'rgba(0,0,0,0.05)' } },
+                        x: { grid: { display: false } }
+                    },
+                    animation: {
+                        duration: 2000,
+                        easing: 'easeOutQuart'
+                    }
+                }
+            });
+
+            // Dynamic colors for category chart
+            const predefinedColors = ['#4F46E5', '#818CF8', '#F43F5E', '#10B981', '#F59E0B', '#8B5CF6'];
+            const chartColors = data.cat_labels.map((_, i) => predefinedColors[i % predefinedColors.length]);
+
+            const ctxCat = document.getElementById('categoryChart').getContext('2d');
+            new Chart(ctxCat, {
+                type: 'doughnut',
+                data: {
+                    labels: data.cat_labels,
+                    datasets: [{
+                        data: data.cat_data,
+                        backgroundColor: chartColors,
+                        borderWidth: 0,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '75%',
+                    plugins: {
+                        legend: { position: 'bottom', labels: { padding: 20, usePointStyle: true, font: { family: 'Outfit'} } }
+                    },
+                    animation: {
+                        animateScale: true,
+                        animateRotate: true,
+                        duration: 1500
+                    }
+                }
+            });
+
+        } catch (error) {
+            console.error("Dashboard error:", error);
+        }
+    });
+</script>
+{% endblock %}

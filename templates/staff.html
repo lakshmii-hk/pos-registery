@@ -1,0 +1,114 @@
+{% extends "layout.html" %}
+
+{% block title %}Manage Staff - RetailSys{% endblock %}
+
+{% block content %}
+<div class="row g-4 fade-in mt-1">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h3 class="fw-bold text-gradient mb-1">Staff Management</h3>
+                <p class="text-secondary small mb-0">Authorize staff emails before they can register an account.</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-5">
+        <div class="glass-card p-4">
+            <h5 class="fw-bold mb-3"><i class="fa-solid fa-user-plus text-primary me-2"></i>Authorize New Staff</h5>
+            <form id="addStaffForm" onsubmit="addStaff(event)">
+                <div class="mb-3">
+                    <label class="form-label text-secondary small fw-bold">Staff Email Address</label>
+                    <input type="email" class="form-control bg-dark border-secondary text-white" id="staffEmail" required placeholder="staff@retail.com">
+                </div>
+                <button type="submit" class="btn btn-primary-custom w-100"><i class="fa-solid fa-check me-2"></i>Authorize Registration</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-md-7">
+        <div class="glass-card p-0 shadow-sm">
+            <div class="p-4 border-bottom border-secondary" style="border-bottom-color: rgba(255,255,255,0.05) !important;">
+                <h5 class="fw-bold mb-0"><i class="fa-solid fa-clipboard-user text-primary me-2"></i>Authorized Staff Whitelist</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-custom">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Email Address</th>
+                            <th>Authorized Date</th>
+                            <th class="text-end pe-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="staffTableBody">
+                        <tr><td colspan="3" class="text-center py-4"><div class="spinner-border text-primary spinner-border-sm"></div></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', loadStaff);
+
+    async function loadStaff() {
+        const tbody = document.getElementById('staffTableBody');
+        try {
+            const data = await apiFetch('/staff');
+            
+            if(data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="3" class="text-center py-4 text-secondary">No staff authorized yet.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = data.map(s => `
+                <tr style="background: rgba(15, 23, 42, 0.4);">
+                    <td class="ps-4 fw-bold text-primary" style="font-size: 1.05rem;">${s.email}</td>
+                    <td class="text-secondary small">${new Date(s.created_at).toLocaleDateString()}</td>
+                    <td class="text-end pe-4">
+                        <button class="btn btn-sm btn-outline-danger" onclick="revokeStaff('${s.email}')">
+                            <i class="fa-solid fa-trash me-1"></i>Revoke
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+
+        } catch (error) {
+            tbody.innerHTML = `<tr><td colspan="3" class="text-center text-danger py-4">Error loading staff.</td></tr>`;
+        }
+    }
+
+    async function addStaff(e) {
+        e.preventDefault();
+        const email = document.getElementById('staffEmail').value;
+        const btn = e.target.querySelector('button');
+        btn.disabled = true;
+
+        try {
+            await apiFetch('/staff/allow', {
+                method: 'POST',
+                body: JSON.stringify({ email })
+            });
+            document.getElementById('staffEmail').value = '';
+            loadStaff();
+        } catch (error) {
+            alert('Failed to authorize: ' + error.message);
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    async function revokeStaff(email) {
+        if(!confirm(`Are you sure you want to revoke registration access for ${email}?`)) return;
+        try {
+            await apiFetch(`/staff/allow/${email}`, { method: 'DELETE' });
+            loadStaff();
+        } catch (error) {
+            alert('Failed to revoke: ' + error.message);
+        }
+    }
+</script>
+{% endblock %}

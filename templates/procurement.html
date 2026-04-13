@@ -1,0 +1,143 @@
+{% extends "layout.html" %}
+
+{% block title %}Procurement - RetailSys{% endblock %}
+
+{% block content %}
+<div class="fade-in">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold">Procurement & Stock</h2>
+        <button class="btn btn-primary-custom" data-bs-toggle="modal" data-bs-target="#procureModal">
+            <i class="fa-solid fa-truck-ramp-box me-2"></i>Procure Stock
+        </button>
+    </div>
+
+    <div class="glass-card p-0">
+        <div class="table-responsive">
+            <table class="table table-custom table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-4">Date</th>
+                        <th>Supplier</th>
+                        <th>Product</th>
+                        <th>Quantity Added</th>
+                    </tr>
+                </thead>
+                <tbody id="procurementTableBody">
+                    <tr><td colspan="4" class="text-center py-4"><div class="spinner-border text-primary"></div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Procure Modal -->
+<div class="modal fade" id="procureModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content glass-card border-0">
+      <div class="modal-header border-bottom-0">
+        <h5 class="modal-title fw-bold text-primary"><i class="fa-solid fa-truck-field me-2"></i>Procure New Stock</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="procureForm">
+        <div class="modal-body">
+            <div class="mb-3">
+                <label class="form-label text-secondary">Supplier</label>
+                <select class="form-select px-3" id="supplierSelect" required>
+                    <option value="">Select Supplier...</option>
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="form-label text-secondary">Product</label>
+                <select class="form-select px-3" id="productSelect" required>
+                    <option value="">Select Product...</option>
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="form-label text-secondary">Quantity</label>
+                <input type="number" class="form-control px-3" id="procureQty" min="1" required>
+            </div>
+        </div>
+        <div class="modal-footer border-top-0 pt-0">
+            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary-custom">Process Procurement</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const modal = new bootstrap.Modal(document.getElementById('procureModal'));
+    
+    document.addEventListener('DOMContentLoaded', async () => {
+        loadHistory();
+        
+        // Load dropdowns
+        try {
+            const [suppliers, products] = await Promise.all([
+                apiFetch('/suppliers'),
+                apiFetch('/products')
+            ]);
+            
+            const supplierSelect = document.getElementById('supplierSelect');
+            suppliers.forEach(s => supplierSelect.add(new Option(s.name, s.id)));
+
+            const productSelect = document.getElementById('productSelect');
+            products.forEach(p => productSelect.add(new Option(p.name, p.id)));
+        } catch(e) {
+            console.error('Failed to load selects', e);
+        }
+
+        document.getElementById('procureForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                supplier_id: document.getElementById('supplierSelect').value,
+                product_id: document.getElementById('productSelect').value,
+                quantity: parseInt(document.getElementById('procureQty').value)
+            };
+
+            const btn = e.target.querySelector('button[type="submit"]');
+            btn.disabled = true;
+
+            try {
+                await apiFetch('/procurement', { method: 'POST', body: JSON.stringify(payload) });
+                modal.hide();
+                loadHistory();
+            } catch (error) {
+                alert('Error: ' + error.message);
+            } finally {
+                btn.disabled = false;
+            }
+        });
+    });
+
+    async function loadHistory() {
+        try {
+            const history = await apiFetch('/procurement');
+            const tbody = document.getElementById('procurementTableBody');
+            tbody.innerHTML = '';
+            
+            if (history.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-muted">No history found.</td></tr>';
+                return;
+            }
+
+            history.forEach(h => {
+                const date = new Date(h.date).toLocaleString();
+                tbody.innerHTML += `
+                    <tr>
+                        <td class="ps-4 text-muted"><small>${date}</small></td>
+                        <td class="fw-medium">${h.suppliers.name}</td>
+                        <td class="text-primary fw-medium"><i class="fa-solid fa-box me-2"></i>${h.products.name}</td>
+                        <td class="fw-bold text-success">+${h.quantity} units</td>
+                    </tr>
+                `;
+            });
+        } catch (error) {
+            console.error(error);
+        }
+    }
+</script>
+{% endblock %}

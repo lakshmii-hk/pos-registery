@@ -1,0 +1,158 @@
+{% extends "layout.html" %}
+
+{% block title %}Invoice History - RetailSys{% endblock %}
+
+{% block content %}
+<div class="fade-in">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold">Invoice History</h2>
+        <a href="/pos" class="btn btn-primary-custom">
+            <i class="fa-solid fa-cart-plus me-2"></i>New Sale
+        </a>
+    </div>
+
+    <div class="glass-card p-0">
+        <div class="table-responsive">
+            <table class="table table-custom table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-4">Invoice ID</th>
+                        <th>Date & Time</th>
+                        <th>Total Amount</th>
+                        <th class="text-end pe-4">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="invoicesTableBody">
+                    <tr><td colspan="4" class="text-center py-4"><div class="spinner-border text-primary"></div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- View Invoice Modal -->
+<div class="modal fade" id="viewInvoiceModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content border-0">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title"><i class="fa-solid fa-file-invoice me-2"></i>Invoice Details</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-4" id="invoicePrintArea">
+            <div class="text-center border-bottom pb-3 mb-4">
+                <h3 class="fw-bold text-primary">RETAIL SYS</h3>
+                <p class="mb-0 text-muted">123 Business Road, Commerce City</p>
+                <p class="mb-0 fw-bold mt-2">Invoice #: <span id="modalInvoiceId"></span></p>
+                <p class="mb-0 text-muted">Date: <span id="modalInvoiceDate"></span></p>
+            </div>
+            
+            <table class="table table-sm pb-2 border-bottom">
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th class="text-center">Qty</th>
+                        <th class="text-end">Price</th>
+                        <th class="text-end">Total</th>
+                    </tr>
+                </thead>
+                <tbody id="modalInvoiceItems"></tbody>
+            </table>
+            
+            <div class="row mt-3">
+                <div class="col-6 offset-6">
+                    <div class="d-flex justify-content-between fw-bold fs-5 mt-2 border-top pt-2">
+                        <span>Grand Total:</span>
+                        <span id="modalTotal" class="text-primary"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="text-center mt-5 text-muted small">
+                <p>Thank you for your business!</p>
+            </div>
+      </div>
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+        <button type="button" class="btn btn-primary" onclick="printInvoice()"><i class="fa-solid fa-print me-2"></i>Print Copy</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const modal = new bootstrap.Modal(document.getElementById('viewInvoiceModal'));
+
+    document.addEventListener('DOMContentLoaded', () => {
+        loadInvoices();
+    });
+
+    async function loadInvoices() {
+        try {
+            const invoices = await apiFetch('/invoices');
+            const tbody = document.getElementById('invoicesTableBody');
+            tbody.innerHTML = '';
+            
+            if (invoices.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-muted">No invoices found.</td></tr>';
+                return;
+            }
+
+            invoices.forEach(inv => {
+                const date = new Date(inv.date).toLocaleString();
+                const shortId = inv.id.substring(0,8).toUpperCase();
+                tbody.innerHTML += `
+                    <tr>
+                        <td class="ps-4 fw-bold text-primary">#${shortId}</td>
+                        <td class="text-muted">${date}</td>
+                        <td class="fw-bold">₹${inv.total.toFixed(2)}</td>
+                        <td class="text-end pe-4">
+                            <button class="btn btn-sm btn-outline-primary" onclick="viewInvoice('${inv.id}')">
+                                <i class="fa-solid fa-eye me-1"></i>View
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+        } catch (error) {
+            console.error(error);
+        }
+    }
+
+    async function viewInvoice(id) {
+        try {
+            const data = await apiFetch(`/invoices/${id}`);
+            const main = data.invoice;
+            const items = data.items;
+
+            document.getElementById('modalInvoiceId').textContent = main.id.substring(0,8).toUpperCase();
+            document.getElementById('modalInvoiceDate').textContent = new Date(main.date).toLocaleString();
+
+            const itemsHtml = items.map(item => `
+                <tr>
+                    <td>${item.products.name}</td>
+                    <td class="text-center">${item.quantity}</td>
+                    <td class="text-end">₹${item.price}</td>
+                    <td class="text-end">₹${(item.price * item.quantity).toFixed(2)}</td>
+                </tr>
+            `).join('');
+
+            document.getElementById('modalInvoiceItems').innerHTML = itemsHtml;
+            document.getElementById('modalTotal').textContent = `₹${main.total.toFixed(2)}`;
+
+            modal.show();
+        } catch (error) {
+            alert('Error fetching invoice: ' + error.message);
+        }
+    }
+
+    function printInvoice() {
+        const printContent = document.getElementById('invoicePrintArea').innerHTML;
+        const originalContent = document.body.innerHTML;
+        document.body.innerHTML = `<div class="container mt-5">${printContent}</div>`;
+        window.print();
+        document.body.innerHTML = originalContent;
+        window.location.reload(); // Quick restore of state
+    }
+</script>
+{% endblock %}
